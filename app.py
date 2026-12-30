@@ -1,0 +1,53 @@
+"""Ponto de entrada: monta o FastAPI e sobe o servidor."""
+import logging
+from contextlib import asynccontextmanager
+from logging.handlers import RotatingFileHandler
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from telethon import TelegramClient, errors
+
+import config
+import tg
+from rotas import router
+
+log = logging.getLogger("tgdl")
+log.setLevel(logging.INFO)
+if not log.handlers:
+    handler = RotatingFileHandler(config.CONFIG_DIR / "app.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.addHandler(handler)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    config.validar()
+    tg.client = TelegramClient(config.SESSAO_PATH, config.API_ID, config.API_HASH)
+    await tg.client.start()
+    await tg.garantir_dialogos()
+    log.info("app iniciado")
+    yield
+    await tg.client.disconnect()
+
+
+app = FastAPI(title="Telegram Downloader Local", lifespan=lifespan)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+app.include_router(router)
+
+
+@app.exception_handler(errors.FloodWaitError)
+async def limite_telegram(request, exc):
+    return JSONResponse({"detail": f"O Telegram pediu para aguardar {exc.seconds} segundos."}, status_code=429)
+
+
+@app.exception_handler(Exception)
+async def erro_geral(request, exc):
+    log.error("erro em %s", request.url.path, exc_info=exc)
+    return JSONResponse({"detail": f"Erro: {exc}"}, status_code=500)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)
