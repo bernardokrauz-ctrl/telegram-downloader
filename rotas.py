@@ -1,14 +1,23 @@
 """Rotas da API."""
-from typing import Optional
+import uuid
+from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 import config
 import tg
 from nomes import formatar_duracao, nome_arquivo, tem_miniatura, tipo_midia
+from downloads import em_andamento, iniciar_job, job_tasks, jobs
 
 router = APIRouter()
+
+
+class DownloadRequest(BaseModel):
+    chat_id: int
+    message_ids: List[int]
+    skip_downloaded: bool = True
 
 
 @router.get("/api/dialogs")
@@ -86,3 +95,47 @@ async def obter_thumb(chat_id: int, msg_id: int):
     if not saved or not cache_file.exists():
         raise HTTPException(status_code=404, detail="Sem miniatura disponível")
     return FileResponse(cache_file, media_type="image/jpeg")
+
+def buscar_job(job_id: str) -> dict:
+    if job_id not in jobs:
+        raise HTTPException(status_code=404, detail="Download nao encontrado")
+    return jobs[job_id]
+
+
+@router.post("/api/downloads")
+async def criar_download(req: DownloadRequest):
+    if not req.message_ids:
+        raise HTTPException(status_code=400, detail="Nenhum item selecionado")
+    _, nome_canal = await tg.obter_entidade(req.chat_id)
+    job_id = str(uuid.uuid4())
+    jobs[job_id] = {
+        "id": job_id, "chat_id": req.chat_id, "chat_name": nome_canal,
+        "skip_downloaded": req.skip_downloaded, "status": "running", "error": None,
+        "files": [{"msg_id": m, "name": f"Mensagem {m}", "status": "queued", "progress": 0.0,
+                   "speed": 0, "eta": None, "wait": 0, "error": None} for m in dict.fromkeys(req.message_ids)],
+    }
+    iniciar_job(job_id)
+    return {"job_id": job_id}
+
+
+@router.get("/api/downloads")
+async def listar_downloads():
+    return {"jobs": list(jobs.values())}
+
+
+@router.post("/api/downloads/{job_id}/cancel")
+async def cancelar(job_id: str):
+    buscar_job(job_id)
+    if em_andamento(job_id):
+        job_tasks[job_id].cancel()
+    return {"status": "cancelling"}
+
+
+@router.delete("/api/downloads/{job_id}")
+async def remover(job_id: str):
+    buscar_job(job_id)
+    if em_andamento(job_id):
+        raise HTTPException(status_code=409, detail="Cancele antes de remover")
+    del jobs[job_id]
+    job_tasks.pop(job_id, None)
+    return {"status": "removed"}

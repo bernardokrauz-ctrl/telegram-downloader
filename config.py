@@ -16,6 +16,7 @@ load_dotenv(CONFIG_DIR / ".env", encoding="utf-8-sig")
 API_ID = int(os.getenv("TG_API_ID") or "0")
 API_HASH = os.getenv("TG_API_HASH", "")
 SESSAO_PATH = str(CONFIG_DIR / "sessao_telegram")
+SIMULTANEOS = 2
 
 
 def validar():

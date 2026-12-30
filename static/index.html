@@ -13,6 +13,7 @@
     <button id="btnVoltar" class="hidden">← Canais</button>
     <span id="tituloAtual" style="color: var(--muted); font-size: 13px;"></span>
     <span style="flex:1"></span>
+    <button id="btnDownloads">Downloads</button>
     <button id="btnAtualizarCanais">Atualizar lista</button>
   </header>
   <div class="container">
@@ -60,11 +61,19 @@
           </select>
         </label>
         <span style="flex:1"></span>
+        <button id="btnMarcarTodos">Marcar visíveis</button>
+        <button id="btnLimparSelecao">Limpar</button>
+        <button id="btnBaixar" class="primary">Baixar selecionados (0 • 0 MB)</button>
       </div>
       <div id="infoPasta" style="font-size:12px; color:var(--muted); margin-bottom:4px;"></div>
+      <div id="resumoSelecao" class="selection-summary">Total selecionado: 0 arquivo(s) • 0 MB</div>
       <div class="grid" id="mediaGrid"></div>
       <p style="text-align:center"><button id="btnMais" class="hidden">Carregar mais</button></p>
     </section>
+  </div>
+  <div class="progress-drawer" id="progressDrawer">
+    <div style="display:flex; margin-bottom:8px;"><strong style="font-size:13px;">Downloads</strong><span style="flex:1"></span><button id="btnFecharDrawer">Fechar</button></div>
+    <div id="listaJobs"></div>
   </div>
   <script src="/static/app.js"></script>
 </body>

@@ -1,4 +1,5 @@
 """Ponto de entrada: monta o FastAPI e sobe o servidor."""
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from telethon import TelegramClient, errors
 
 import config
+import downloads
 import tg
 from rotas import router
 
@@ -28,11 +30,14 @@ if not log.handlers:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     config.validar()
+    downloads.job_tasks.clear()
+    downloads.estado["vagas"] = asyncio.Semaphore(config.SIMULTANEOS)
     tg.client = TelegramClient(config.SESSAO_PATH, config.API_ID, config.API_HASH)
     await tg.client.start()
     await tg.garantir_dialogos()
     log.info("app iniciado")
     yield
+    await downloads.encerrar()
     await tg.client.disconnect()
 
 
