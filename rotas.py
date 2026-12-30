@@ -1,5 +1,8 @@
 """Rotas da API."""
 import uuid
+import os
+import subprocess
+import sys
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
@@ -19,6 +22,8 @@ class DownloadRequest(BaseModel):
     chat_id: int
     message_ids: List[int]
     skip_downloaded: bool = True
+class FolderRequest(BaseModel):
+    chat_id: int
 
 
 @router.get("/api/dialogs")
@@ -153,3 +158,15 @@ async def remover(job_id: str):
     job_tasks.pop(job_id, None)
     salvar_jobs()
     return {"status": "removed"}
+
+
+@router.post("/api/open-folder")
+async def abrir_pasta(req: FolderRequest):
+    _, nome_canal = await tg.obter_entidade(req.chat_id)
+    pasta = config.PASTA_BASE / nome_canal
+    pasta.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        os.startfile(pasta)
+    else:
+        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(pasta)])
+    return {"status": "ok"}

@@ -175,6 +175,7 @@ $("selectOrdem").onchange = renderGrid;
 $("btnMais").onclick = () => carregar(true);
 $("btnMarcarTodos").onclick = () => { for (const it of items) selected.set(it.id, it); renderGrid(); };
 $("btnLimparSelecao").onclick = () => { selected.clear(); renderGrid(); };
+$("btnAbrirPasta").onclick = () => api("/api/open-folder", "POST", { chat_id: currentChat.id });
 $("btnBaixar").onclick = async () => {
   if (!currentChat || !selected.size) return;
   await api("/api/downloads", "POST", { chat_id: currentChat.id, message_ids: [...selected.keys()], 

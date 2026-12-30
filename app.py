@@ -1,6 +1,11 @@
 """Ponto de entrada: monta o FastAPI e sobe o servidor."""
 import asyncio
 import logging
+import os
+import socket
+import threading
+import time
+import webbrowser
 from contextlib import asynccontextmanager
 from pathlib import Path
 from logging.handlers import RotatingFileHandler
@@ -65,7 +70,26 @@ async def erro_geral(request, exc):
     return JSONResponse({"detail": f"Erro: {exc}"}, status_code=500)
 
 
+def porta_aberta() -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", 8000), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def abrir_quando_pronto():
+    while not porta_aberta():
+        time.sleep(0.5)
+    webbrowser.open("http://127.0.0.1:8000")
+
+
 if __name__ == "__main__":
     import uvicorn
 
+    if os.getenv("ABRIR_NAVEGADOR") == "1":
+        if porta_aberta():
+            webbrowser.open("http://127.0.0.1:8000")
+            raise SystemExit(0)
+        threading.Thread(target=abrir_quando_pronto, daemon=True).start()
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)
