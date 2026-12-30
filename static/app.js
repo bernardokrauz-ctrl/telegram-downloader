@@ -132,6 +132,7 @@ function renderJob(job) {
   head.lastChild.style.flex = 1;
   if (job.status === "running") head.append(botao("Cancelar", () => api(`/api/downloads/${job.id}/cancel`, "POST"), "danger"));
   else {
+    if (job.status !== "done") head.append(botao("Retomar", () => api(`/api/downloads/${job.id}/resume`, "POST"), "primary"));
     head.append(botao("Remover", () => api(`/api/downloads/${job.id}`, "DELETE")));
   }
   div.append(head);

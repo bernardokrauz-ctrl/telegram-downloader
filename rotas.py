@@ -123,6 +123,17 @@ async def listar_downloads():
     return {"jobs": list(jobs.values())}
 
 
+@router.post("/api/downloads/{job_id}/resume")
+async def retomar(job_id: str):
+    job = buscar_job(job_id)
+    if not em_andamento(job_id):
+        for f in job["files"]:
+            if f["status"] not in ("done", "skipped"):
+                f.update(status="queued", error=None)
+        iniciar_job(job_id)
+    return {"status": "running"}
+
+
 @router.post("/api/downloads/{job_id}/cancel")
 async def cancelar(job_id: str):
     buscar_job(job_id)

@@ -6,6 +6,8 @@ import time
 from pathlib import Path
 from typing import Dict
 
+from telethon import errors
+
 import config
 import tg
 from nomes import nome_arquivo
@@ -38,24 +40,70 @@ def atualizar_progresso(entry: dict, atual: int, total: int, inicio: float, base
     entry["eta"] = int((total - atual) / velocidade) if velocidade > 0 else None
 
 
+async def transferir(msg, parcial: Path, entry: dict) -> Path:
+    """Baixa para o arquivo .part. Documentos continuam de onde pararam."""
+    inicio = time.monotonic()
+    if msg.document:
+        total = msg.document.size
+        feito = parcial.stat().st_size if parcial.exists() else 0
+        if feito > total:
+            feito = 0
+        if feito == total and total:
+            return parcial
+        feito -= feito % config.BLOCO
+        base = feito
+        with open(parcial, "r+b" if parcial.exists() else "wb") as arq:
+            arq.seek(feito)
+            arq.truncate()
+            async for pedaco in tg.client.iter_download(msg.media, offset=feito, request_size=config.BLOCO, file_size=total):
+                arq.write(pedaco)
+                feito += len(pedaco)
+                atualizar_progresso(entry, feito, total, inicio, base)
+        if feito != total:
+            raise ConnectionError("download incompleto")
+        return parcial
+
+    salvo = await msg.download_media(
+        file=str(parcial),
+        progress_callback=lambda a, t: atualizar_progresso(entry, a, t, inicio, 0),
+    )
+    if not salvo:
+        raise ValueError("Esse tipo de midia nao gera arquivo")
+    return Path(salvo)
 async def baixar_um(job: dict, entry: dict, entity, pasta: Path):
+    chat_id, msg_id = job["chat_id"], entry["msg_id"]
     async with estado["vagas"]:
         destino = None
         try:
-            entry["status"] = "downloading"
-            msg = await tg.client.get_messages(entity, ids=entry["msg_id"])
-            if not msg or not msg.media:
-                raise ValueError("Mensagem sem midia")
-            destino = reservar_destino(pasta, nome_arquivo(msg))
-            entry["name"] = destino.name
-            inicio = time.monotonic()
-            await msg.download_media(
-                file=str(destino),
-                progress_callback=lambda a, t: atualizar_progresso(entry, a, t, inicio, 0),
-            )
-            entry.update(status="done", progress=100.0, speed=0, eta=None)
+            falhas = 0
+            while True:
+                try:
+                    entry["status"] = "downloading"
+                    msg = await tg.client.get_messages(entity, ids=msg_id)
+                    if not msg or not msg.media:
+                        raise ValueError("Mensagem sem midia")
+                    nome = nome_arquivo(msg)
+                    entry["name"] = nome
+                    parcial = pasta / f".{chat_id}_{msg_id}.part"
+                    pronto = await transferir(msg, parcial, entry)
+                    destino = reservar_destino(pasta, nome)
+                    os.replace(pronto, destino)
+                    entry.update(status="done", name=destino.name, progress=100.0, speed=0, eta=None)
+                    break
+                except errors.FloodWaitError as exc:
+                    log.warning("FloodWait de %ss", exc.seconds)
+                    for resta in range(exc.seconds + 1, 0, -1):
+                        entry.update(status="waiting", wait=resta, speed=0, eta=None)
+                        await asyncio.sleep(1)
+                except (ConnectionError, TimeoutError, errors.FileReferenceExpiredError, errors.ServerError):
+                    falhas += 1
+                    if falhas >= 5:
+                        raise
+                    log.warning("tentativa %s falhou na mensagem %s", falhas, msg_id, exc_info=True)
+                    await asyncio.sleep(3 * falhas)
+            await asyncio.sleep(1)
         except Exception as exc:
-            log.exception("falha na mensagem %s", entry["msg_id"])
+            log.exception("falha na mensagem %s", msg_id)
             entry.update(status="error", error=str(exc), speed=0, eta=None)
         finally:
             if destino:
