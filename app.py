@@ -1,16 +1,21 @@
 """Ponto de entrada: monta o FastAPI e sobe o servidor."""
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from logging.handlers import RotatingFileHandler
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from telethon import TelegramClient, errors
 
 import config
 import tg
 from rotas import router
+
+STATIC = Path(__file__).with_name("static")
 
 log = logging.getLogger("tgdl")
 log.setLevel(logging.INFO)
@@ -34,6 +39,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Telegram Downloader Local", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 app.include_router(router)
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.get("/")
+async def index():
+    return FileResponse(STATIC / "index.html")
 
 
 @app.exception_handler(errors.FloodWaitError)

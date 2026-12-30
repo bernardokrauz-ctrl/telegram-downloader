@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Telegram Downloader Local</title>
+  <link rel="stylesheet" href="/static/estilo.css" />
+
+</head>
+<body>
+  <header>
+    <h1>Telegram Downloader Local</h1>
+    <button id="btnVoltar" class="hidden">← Canais</button>
+    <span id="tituloAtual" style="color: var(--muted); font-size: 13px;"></span>
+    <span style="flex:1"></span>
+    <button id="btnAtualizarCanais">Atualizar lista</button>
+  </header>
+  <div class="container">
+    <div id="aviso" class="hidden" title="Clique para fechar"></div>
+    <section id="viewDialogs">
+      <div class="dialogs-toolbar">
+        <select id="selectDialogTipo">
+          <option value="CANAL" selected>Canais</option>
+          <option value="ALL">Todos</option>
+          <option value="GRUPO">Grupos</option>
+          <option value="CHAT">Chats</option>
+        </select>
+        <select id="selectDialogLimite">
+          <option value="5">5 mais recentes</option>
+          <option value="15">15 mais recentes</option>
+          <option value="30" selected>30 mais recentes</option>
+          <option value="0">Todos</option>
+        </select>
+        <input type="search" id="inputBuscaDialog" placeholder="Pesquisar canal ou ID..." />
+        <button id="btnLimparBusca" type="button">Limpar</button>
+      </div>
+      <div class="dialogs-meta" id="dialogsMeta">Carregando canais...</div>
+      <div class="dialogs-list" id="dialogsList"></div>
+    </section>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
