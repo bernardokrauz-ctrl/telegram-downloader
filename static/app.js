@@ -106,6 +106,7 @@ const box = el("div", "thumb-box");
       thumbObserver.observe(img); box.append(img);
     } else box.append(el("div", "file-icon", it.type === "video" ? "🎬" : "📄"));
     if (it.duration) box.append(el("span", "badge", it.duration));
+    if (it.downloaded) box.append(el("span", "badge ok", "✓ baixado"));
     const info = el("div", "media-info");
     const nome = el("div", "media-name", `#${it.index} ${it.name}`); nome.title = it.name;
     info.append(nome, el("div", "media-meta", `${it.type.toUpperCase()} • ${it.size_mb} MB`));
@@ -177,6 +178,7 @@ $("btnLimparSelecao").onclick = () => { selected.clear(); renderGrid(); };
 $("btnBaixar").onclick = async () => {
   if (!currentChat || !selected.size) return;
   await api("/api/downloads", "POST", { chat_id: currentChat.id, message_ids: [...selected.keys()], 
+    skip_downloaded: $("checkPular").checked,
    });
   abrirDrawer();
 };

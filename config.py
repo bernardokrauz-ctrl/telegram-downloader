@@ -18,6 +18,8 @@ API_HASH = os.getenv("TG_API_HASH", "")
 SESSAO_PATH = str(CONFIG_DIR / "sessao_telegram")
 SIMULTANEOS = 2
 BLOCO = 512 * 1024
+JOBS_PATH = CONFIG_DIR / "jobs.json"
+DB_PATH = CONFIG_DIR / "baixados.db"
 
 
 def validar():

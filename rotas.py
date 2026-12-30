@@ -10,6 +10,7 @@ import config
 import tg
 from nomes import formatar_duracao, nome_arquivo, tem_miniatura, tipo_midia
 from downloads import em_andamento, iniciar_job, job_tasks, jobs
+from storage import caminho_baixado, salvar_jobs
 
 router = APIRouter()
 
@@ -74,6 +75,7 @@ async def listar_mensagens(
             "size_mb": round(size_bytes / (1024 * 1024), 2),
             "duration": formatar_duracao(msg.file.duration) if tipo == "video" else None,
             "thumb_url": f"/api/chats/{chat_id}/messages/{msg.id}/thumb" if has_thumb else None,
+            "downloaded": caminho_baixado(chat_id, msg.id) is not None,
         })
 
     return {
@@ -149,4 +151,5 @@ async def remover(job_id: str):
         raise HTTPException(status_code=409, detail="Cancele antes de remover")
     del jobs[job_id]
     job_tasks.pop(job_id, None)
+    salvar_jobs()
     return {"status": "removed"}

@@ -14,6 +14,7 @@ from telethon import TelegramClient, errors
 
 import config
 import downloads
+import storage
 import tg
 from rotas import router
 
@@ -32,6 +33,7 @@ async def lifespan(app: FastAPI):
     config.validar()
     downloads.job_tasks.clear()
     downloads.estado["vagas"] = asyncio.Semaphore(config.SIMULTANEOS)
+    storage.carregar_jobs()
     tg.client = TelegramClient(config.SESSAO_PATH, config.API_ID, config.API_HASH)
     await tg.client.start()
     await tg.garantir_dialogos()

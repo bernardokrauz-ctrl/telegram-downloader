@@ -11,8 +11,7 @@ from telethon import errors
 import config
 import tg
 from nomes import nome_arquivo
-
-jobs: Dict[str, dict] = {}
+from storage import caminho_baixado, jobs, registrar, salvar_jobs
 
 log = logging.getLogger("tgdl")
 job_tasks: Dict[str, asyncio.Task] = {}
@@ -75,6 +74,10 @@ async def baixar_um(job: dict, entry: dict, entity, pasta: Path):
     async with estado["vagas"]:
         destino = None
         try:
+            existente = caminho_baixado(chat_id, msg_id)
+            if existente and job["skip_downloaded"]:
+                entry.update(status="skipped", name=existente.name, progress=100.0)
+                return
             falhas = 0
             while True:
                 try:
@@ -84,10 +87,17 @@ async def baixar_um(job: dict, entry: dict, entity, pasta: Path):
                         raise ValueError("Mensagem sem midia")
                     nome = nome_arquivo(msg)
                     entry["name"] = nome
+                    # arquivos baixados pela versao antiga: mesmo nome e tamanho
+                    igual = pasta / nome
+                    if job["skip_downloaded"] and msg.document and igual.is_file() and igual.stat().st_size == msg.document.size:
+                        registrar(chat_id, msg_id, igual)
+                        entry.update(status="skipped", progress=100.0)
+                        return
                     parcial = pasta / f".{chat_id}_{msg_id}.part"
                     pronto = await transferir(msg, parcial, entry)
                     destino = reservar_destino(pasta, nome)
                     os.replace(pronto, destino)
+                    registrar(chat_id, msg_id, destino)
                     entry.update(status="done", name=destino.name, progress=100.0, speed=0, eta=None)
                     break
                 except errors.FloodWaitError as exc:
@@ -108,6 +118,7 @@ async def baixar_um(job: dict, entry: dict, entity, pasta: Path):
         finally:
             if destino:
                 nomes_reservados_em_uso.discard(destino)
+            salvar_jobs()
 async def executar_download(job_id: str):
     job = jobs[job_id]
     tarefas = []
@@ -133,10 +144,13 @@ async def executar_download(job_id: str):
     except Exception as exc:
         log.exception("falha no job %s", job_id)
         job.update(status="error", error=str(exc))
+    finally:
+        salvar_jobs()
 
 
 def iniciar_job(job_id: str):
     jobs[job_id].update(status="running", error=None)
+    salvar_jobs()
     job_tasks[job_id] = asyncio.create_task(executar_download(job_id))
 
 
@@ -151,3 +165,4 @@ async def encerrar():
             jobs[job_id]["encerrando"] = True
             task.cancel()
     await asyncio.gather(*job_tasks.values(), return_exceptions=True)
+    salvar_jobs()
